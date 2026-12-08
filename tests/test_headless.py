@@ -826,6 +826,33 @@ text = hlil_text(f)
 check(text.count("\n") == 2 and "sub_20(0, &out)" in text and "return out" in text and "var_" not in text,
       f"nothing of the save area in the HLIL: {text!r}")
 
+print("Constant search:")
+# The core matches a token's value cut to its size, so immediates and
+# offsets need a size to be found (and an unsized one matches 0). The zero
+# offset comes before any register has a known value: the core's register
+# value annotations ({0xe5}) can match 0 too.
+const_code = bytes.fromhex(
+    "366100"  # entry a1, 48
+    "324200"  # s8i a3, a2, 0
+    "3242cd"  # s8i a3, a2, 205
+    "22a0f5"  # movi a2, 245
+    "22c2f0"  # addi a2, a2, -16
+    "1df0"    # retw.n
+)
+bv = bn.BinaryView.new(const_code)
+bv.platform = esp32_platform
+bv.arch = esp32_platform.arch
+bv.create_user_function(0, esp32_platform)
+bv.update_analysis_and_wait()
+for const, addr, what in [(48, 0, "entry's frame size"), (205, 6, "s8i's offset"), (0xf5, 9, "movi's immediate"),
+                          (0xfffffff0, 12, "addi's -16")]:
+    found = [a for a, _ in bv.find_all_constant(0, len(const_code), const)]
+    check(found == [addr], f"a constant search finds {what} ({found})")
+found = [a for a, _ in bv.find_all_constant(0, len(const_code), 0)]
+check(3 in found and not set(found) & {0, 6, 9, 12},
+      f"a constant search for 0 finds the 0 offset and no other immediate ({found})")
+bv.file.close()
+
 print("RISC-V images:")
 
 
