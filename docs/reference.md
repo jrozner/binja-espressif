@@ -35,7 +35,9 @@ covers building and testing.
   `loader.platform`), but do not identify a chip. The RISC-V chips use
   Binary Ninja's own `rv32gc` architecture.
 - **Disassembly** in GNU objdump syntax, with branch/call targets and `l32r`
-  literals as address tokens.
+  literals as address tokens. Immediates and load/store offsets are 32-bit
+  integer tokens, so a constant search finds them (a negative one as its
+  32-bit pattern: `addi a2, a2, -16` as 0xfffffff0).
 - **Lifting** of the whole ISA to LLIL: every decodable instruction lifts
   (checked by `arch_xtensa`'s `liftcheck` lift sweep), with native semantics
   for the integer, load/store, branch, call, shift/SAR, zero-overhead loop,
